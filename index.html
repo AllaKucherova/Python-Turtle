@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Лабораторія Черепашки — графіка в Python</title>
+  <!-- Підключаємо Tailwind CSS для адаптивної та сучасної верстки -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Загальні стилі інтерфейсу для дітей 10-12 років */
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 45%, #fefce8 100%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+
+    code, pre, .code-font {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Анімація кнопок керування */
+    .btn-3d {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+      box-shadow: 0 3px 0 rgba(15, 23, 42, 0.15);
+    }
+    .btn-3d:hover {
+      transform: translateY(-1px);
+    }
+    .btn-3d:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.15);
+    }
+
+    /* Кастомний повзунок для дослідження кутів та повторень */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0284c7;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.45);
+      cursor: pointer;
+    }
+
+    /* Полотно для малювання черепашки */
+    #turtleCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 1rem;
+      background-color: #ffffff;
+      cursor: crosshair;
+    }
+
+    /* Конфеті для святкування виконаної місії */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 14px;
+      top: -20px;
+      z-index: 60;
+      pointer-events: none;
+      border-radius: 3px;
+      animation: confettiFall 2.4s ease-out forwards;
+    }
+
+    @keyframes confettiFall {
+      0% {
+        transform: translateY(0) rotate(0deg) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(105vh) rotate(720deg) scale(0.7);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5">
+  <!-- Головний контейнер додатку -->
+  <div class="max-w-7xl mx-auto flex flex-col gap-4">
+    <!-- Верхня панель заголовка та швидких налаштувань -->
+    <header class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-sky-100 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-2xl shadow-sm shrink-0">
+          🐢
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-extrabold text-slate-900 leading-tight">
+            Лабораторія Черепашки <span class="text-sky-600">Python Turtle</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Досліджуй рух, кути, перо та цикли — і спостерігай, як народжується справжній код!
+          </p>
+        </div>
+      </div>
+
+      <!-- Керування швидкістю анімації та очищенням -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <span class="text-xs font-semibold text-slate-500 px-2">Швидкість:</span>
+          <button id="speedSlowBtn" onclick="setAnimationSpeed('slow')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-sky-700 shadow-sm transition">
+            🐢 Повільно
+          </button>
+          <button id="speedFastBtn" onclick="setAnimationSpeed('fast')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+            🚀 Швидко
+          </button>
+        </div>
+
+        <button onclick="resetAll()" class="btn-3d px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5">
+          <span>🧹</span> Очистити полотно і код
+        </button>
+      </div>
+    </header>
+
+    <!-- Сповіщення замість стандартних alert() -->
+    <div id="toastBanner" class="hidden rounded-2xl px-4 py-3 text-sm font-semibold shadow-md border transition-all flex items-center justify-between gap-3">
+      <span id="toastText"></span>
+      <button onclick="hideToast()" class="text-xs uppercase tracking-wider opacity-75 hover:opacity-100 font-bold">Закрити</button>
+    </div>
+
+    <!-- Основна робоча зона: ліворуч керування, праворуч полотно -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <!-- Ліва панель: вкладки + інструменти + код -->
+      <section class="lg:col-span-5 flex flex-col gap-4">
+        <!-- Навігація по трьох вкладках -->
+        <nav class="bg-white rounded-2xl p-1.5 shadow-sm border border-sky-100 grid grid-cols-3 gap-1.5" aria-label="Режими дослідження">
+          <button id="tabBtn-free" onclick="switchTab('free')" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-600 text-white shadow-sm transition">
+            🎮 Вільний експеримент
+          </button>
+          <button id="tabBtn-loops" onclick="switchTab('loops')" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
+            🔄 Цикл + Кут
+          </button>
+          <button id="tabBtn-quests" onclick="switchTab('quests')" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
+            🏆 3 Місії <span id="questCounterBadge" class="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800">0/3</span>
+          </button>
+        </nav>
+
+        <!-- Вміст Вкладки 1: Вільний експеримент -->
+        <div id="tabPanel-free" class="bg-white rounded-2xl p-4 shadow-sm border border-sky-100 flex flex-col gap-4">
+          <div>
+            <h2 class="text-sm font-extrabold uppercase tracking-wide text-slate-500 mb-2">1. Рух та повороти черепашки</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button onclick="execFreeCommand('forward', 50)" class="btn-3d py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-bold code-font">
+                forward(50)
+              </button>
+              <button onclick="execFreeCommand('forward', 100)" class="btn-3d py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold code-font">
+                forward(100)
+              </button>
+              <button onclick="execFreeCommand('backward', 50)" class="btn-3d py-2.5 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs sm:text-sm font-bold code-font">
+                backward(50)
+              </button>
+              <button onclick="execFreeCommand('right', 90)" class="btn-3d py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold code-font">
+                right(90) ↻
+              </button>
+              <button onclick="execFreeCommand('left', 90)" class="btn-3d py-2.5 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold code-font">
+                left(90) ↺
+              </button>
+              <button onclick="execFreeCommand('right', 45)" class="btn-3d py-2.5 px-3 rounded-xl bg-teal-500 hover:bg-teal-600 text-white text-xs sm:text-sm font-bold code-font">
+                right(45) ↻
+              </button>
+            </div>
+          </div>
+
+          <!-- Керування пером -->
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-slate-500">Стан пера:</div>
+              <div id="penStatusLabel" class="text-sm font-extrabold text-emerald-600">
+                ✏️ Перо опущене — малює
+              </div>
+            </div>
+            <button id="togglePenBtn" onclick="togglePenState()" class="btn-3d px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold code-font">
+              penup() — підняти
+            </button>
+          </div>
+
+          <!-- Колір і товщина лінії -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <span class="block text-xs font-bold text-slate-500 mb-1.5">Колір лінії <code class="text-sky-700">color(...)</code>:</span>
+              <div class="flex items-center gap-2" id="colorPalette">
+                <button onclick="setPenColor('blue', '#2563eb')" data-color="blue" class="color-dot w-8 h-8 rounded-full bg-blue-600 ring-4 ring-blue-200 transition" title='color("blue")'></button>
+                <button onclick="setPenColor('green', '#16a34a')" data-color="green" class="color-dot w-8 h-8 rounded-full bg-green-600 opacity-80 hover:opacity-100 transition" title='color("green")'></button>
+                <button onclick="setPenColor('orange', '#ea580c')" data-color="orange" class="color-dot w-8 h-8 rounded-full bg-orange-600 opacity-80 hover:opacity-100 transition" title='color("orange")'></button>
+                <button onclick="setPenColor('purple', '#9333ea')" data-color="purple" class="color-dot w-8 h-8 rounded-full bg-purple-600 opacity-80 hover:opacity-100 transition" title='color("purple")'></button>
+                <button onclick="setPenColor('red', '#dc2626')" data-color="red" class="color-dot w-8 h-8 rounded-full bg-red-600 opacity-80 hover:opacity-100 transition" title='color("red")'></button>
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-xs font-bold text-slate-500 mb-1.5">Товщина <code class="text-sky-700">pensize(...)</code>:</span>
+              <div class="flex items-center gap-2">
+                <button onclick="setPenWidth(2)" id="widthBtn-2" class="width-btn flex-1 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">
+                  Тонка (2)
+                </button>
+                <button onclick="setPenWidth(4)" id="widthBtn-4" class="width-btn flex-1 py-1.5 rounded-lg text-xs font-bold border-2 border-sky-600 bg-sky-50 text-sky-800">
+                  Середня (4)
+                </button>
+                <button onclick="setPenWidth(7)" id="widthBtn-7" class="width-btn flex-1 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700">
+                  Товста (7)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Вміст Вкладки 2: Дослідження фігур (Цикл + Кут) -->
+        <div id="tabPanel-loops" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-sky-100 flex flex-col gap-4">
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900">
+            🔬 <strong>Експеримент:</strong> змінюй кількість повторень у циклі <code class="font-bold">for</code> та кут повороту <code class="font-bold">right(...)</code>, щоб відкрити, як математика створює фігури!
+          </div>
+
+          <!-- Повзунок повторень -->
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label for="repeatSlider" class="text-xs sm:text-sm font-bold text-slate-700">
+                Кількість повторень <code class="text-sky-700">range(...)</code>:
+              </label>
+              <span id="repeatValueBadge" class="px-2.5 py-0.5 rounded-lg bg-sky-600 text-white font-extrabold text-sm code-font">4</span>
+            </div>
+            <input id="repeatSlider" type="range" min="1" max="12" value="4" class="w-full" oninput="updateLoopControls()" />
+            <div class="flex justify-between text-[11px] text-slate-400 font-semibold mt-1">
+              <span>1</span><span>3</span><span>4</span><span>5</span><span>6</span><span>8</span><span>12</span>
+            </div>
+          </div>
+
+          <!-- Повзунок кута повороту -->
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label for="angleSlider" class="text-xs sm:text-sm font-bold text-slate-700">
+                Кут повороту <code class="text-amber-700">right(...)</code>:
+              </label>
+              <span id="angleValueBadge" class="px-2.5 py-0.5 rounded-lg bg-amber-500 text-white font-extrabold text-sm code-font">90°</span>
+            </div>
+            <input id="angleSlider" type="range" min="15" max="180" step="5" value="90" class="w-full" oninput="updateLoopControls()" />
+            <!-- Кнопки швидкого вибору кутів -->
+            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+              <span class="text-xs font-semibold text-slate-500 mr-1">Швидкі кути:</span>
+              <button onclick="setQuickAngle(60)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 text-xs font-bold code-font">60°</button>
+              <button onclick="setQuickAngle(90)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 text-xs font-bold code-font">90°</button>
+              <button onclick="setQuickAngle(120)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 text-xs font-bold code-font">120°</button>
+              <button onclick="setQuickAngle(144)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 text-xs font-bold code-font">144°</button>
+            </div>
+          </div>
+
+          <!-- Блок відкриття дослідника -->
+          <div id="discoveryBox" class="rounded-xl p-3 bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950">
+            💡 <strong>Відкриття дослідника:</strong> 4 повторення по 90° дають рівний <strong>квадрат</strong>! (4 × 90° = 360° — повний оберт).
+          </div>
+
+          <button onclick="runLoopExperiment()" class="btn-3d w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-2">
+            <span>▶️</span> Запустити дослідження на полотні
+          </button>
+        </div>
+
+        <!-- Вміст Вкладки 3: Міні-квест із 3 місіями -->
+        <div id="tabPanel-quests" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-sky-100 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-800">🏆 Міні-квест дослідника</h2>
+            <span id="allQuestsBanner" class="hidden text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-400 text-slate-900">
+              🌟 Усі 3 місії виконано!
+            </span>
+          </div>
+
+          <!-- Картка Місії 1 -->
+          <div id="questCard-1" class="rounded-xl p-3 border-2 border-sky-200 bg-sky-50/60 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold uppercase text-sky-700">Місія 1</div>
+                <div class="text-sm font-bold text-slate-900">Намалюй квадрат зі стороною 100</div>
+                <p class="text-xs text-slate-600 mt-0.5">
+                  Зроби 4 кроки <code class="font-bold">forward(100)</code> і 4 повороти <code class="font-bold">right(90)</code> (або <code class="font-bold">left(90)</code>) з опущеним пером.
+                </p>
+              </div>
+              <span id="questStatus-1" class="px-2 py-1 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">
+                ⏳ У процесі
+              </span>
+            </div>
+          </div>
+
+          <!-- Картка Місії 2 -->
+          <div id="questCard-2" class="rounded-xl p-3 border-2 border-slate-200 bg-slate-50/70 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold uppercase text-indigo-700">Місія 2</div>
+                <div class="text-sm font-bold text-slate-900">Дві окремі лінії без сліду між ними</div>
+                <p class="text-xs text-slate-600 mt-0.5">
+                  Намалюй першу лінію, підніми перо (<code class="font-bold">penup()</code>), перемісти черепашку, опусти перо (<code class="font-bold">pendown()</code>) і намалюй другу лінію.
+                </p>
+              </div>
+              <span id="questStatus-2" class="px-2 py-1 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">
+                ⏳ У процесі
+              </span>
+            </div>
+          </div>
+
+          <!-- Картка Місії 3 -->
+          <div id="questCard-3" class="rounded-xl p-3 border-2 border-slate-200 bg-slate-50/70 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold uppercase text-emerald-700">Місія 3</div>
+                <div class="text-sm font-bold text-slate-900">Побудуй рівносторонній трикутник</div>
+                <p class="text-xs text-slate-600 mt-0.5">
+                  Перейди у вкладку <strong>«Цикл + Кут»</strong>, обери <strong>3 повторення</strong> та підбери правильний кут (<code class="font-bold">120°</code>), щоб замкнути трикутник!
+                </p>
+              </div>
+              <span id="questStatus-3" class="px-2 py-1 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">
+                ⏳ У процесі
+              </span>
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button onclick="switchTab('free')" class="flex-1 py-2 px-3 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-bold transition">
+              До кнопок команд →
+            </button>
+            <button onclick="switchTab('loops')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-bold transition">
+              До циклів і кутів →
+            </button>
+          </div>
+        </div>
+
+        <!-- Блок живого Python-коду -->
+        <div class="bg-slate-900 text-slate-100 rounded-2xl p-4 shadow-sm flex flex-col gap-2 flex-1">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <span class="text-xs font-bold text-slate-300 ml-1">Твій код на Python</span>
+            </div>
+            <button onclick="copyPythonCode()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold transition">
+              📋 Копіювати код
+            </button>
+          </div>
+          <pre id="pythonCodeOutput" class="text-xs sm:text-sm text-emerald-300 overflow-x-auto leading-relaxed max-h-52 overflow-y-auto pr-1">from turtle import *
+
+pensize(4)
+color("blue")</pre>
+        </div>
+      </section>
+
+      <!-- Права панель: полотно з координатною сіткою та черепашкою -->
+      <section class="lg:col-span-7 bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-sky-100 flex flex-col gap-3">
+        <!-- Інфо-стрічка над полотном -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-700 code-font">
+              Позиція: (<span id="posXLabel">0</span>, <span id="posYLabel">0</span>)
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-700 code-font">
+              Кут: <span id="headingLabel">0°</span>
+            </span>
+          </div>
+          <span class="text-slate-500 font-medium">
+            1 клітинка сітки = <strong class="text-slate-700">25 кроків</strong>
+          </span>
+        </div>
+
+        <!-- Контейнер адаптивного полотна -->
+        <div id="canvasWrapper" class="relative w-full h-[360px] sm:h-[460px] lg:h-full min-h-[380px] rounded-2xl border-2 border-slate-200 overflow-hidden bg-white">
+          <canvas id="turtleCanvas"></canvas>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. СТАН СИМУЛЯТОРА ТА НАЛАШТУВАННЯ
+    // ==========================================
+    const canvas = document.getElementById('turtleCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasWrapper = document.getElementById('canvasWrapper');
+
+    // Стан віртуальної черепашки в математичних координатах (центр (0, 0), вправо = 0°)
+    const turtle = {
+      x: 0,
+      y: 0,
+      angleDeg: 0, // 0° — праворуч, поворот за годинниковою стрілкою (right) збільшує кут
+      penDown: true,
+      colorName: 'blue',
+      colorHex: '#2563eb',
+      penWidth: 4
+    };
+
+    // Масив намальованих відрізків та переміщень для перемальовування та перевірки місій
+    let segments = [];
+    // Історія команд для генерації справжнього коду Python
+    let codeLines = [
+      'from turtle import *',
+      '',
+      'pensize(4)',
+      'color("blue")'
+    ];
+
+    // Черга анімації кроків
+    let animationQueue = [];
+    let isAnimating = false;
+    let speedMode = 'slow'; // 'slow' або 'fast'
+
+    // Стан 3 місій у міні-квесті
+    const questsCompleted = {
+      1: false,
+      2: false,
+      3: false
+    };
+
+    // ==========================================
+    // 2. АДАПТИВНЕ ПОЛОТНО ТА КООРДИНАТНА СІТКА
+    // ==========================================
+    function resizeCanvas() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderScene();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Переведення координат черепашки (центр 0,0) у пікселі полотна
+    function toScreenCoords(tx, ty) {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      return {
+        sx: centerX + tx,
+        sy: centerY - ty
+      };
+    }
+
+    // Малювання координатної сітки, осей та центру (0, 0)
+    function drawGrid() {
+      const rect = canvasWrapper.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const step = 25; // крок сітки 25 одиниць
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Дрібна сітка
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 1;
+
+      for (let x = cx; x <= w; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let x = cx; x >= 0; x -= step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = cy; y <= h; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      for (let y = cy; y >= 0; y -= step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Головні осі X та Y
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, cy); ctx.lineTo(w, cy);
+      ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
+      ctx.stroke();
+
+      // Позначка центру (0, 0)
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = '600 11px Inter, sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('(0, 0)', cx + 7, cy - 7);
+    }
+
+    // Малювання всіх збережених ліній на полотні
+    function drawSegments() {
+      for (const seg of segments) {
+        if (!seg.penDown) continue;
+        const p1 = toScreenCoords(seg.x1, seg.y1);
+        const p2 = toScreenCoords(seg.x2, seg.y2);
+
+        ctx.strokeStyle = seg.colorHex;
+        ctx.lineWidth = seg.penWidth;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+      }
+    }
+
+    // Малювання милого персонажа-черепашки з урахуванням кута повороту
+    function drawTurtleCharacter() {
+      const pos = toScreenCoords(turtle.x, turtle.y);
+      // У canvas кут 0 рад — вправо, додатній кут повертає за годинниковою стрілкою (як right() у turtle)
+      const rad = (turtle.angleDeg * Math.PI) / 180;
+
+      ctx.save();
+      ctx.translate(pos.sx, pos.sy);
+      ctx.rotate(rad);
+
+      // Лапки черепашки
+      ctx.fillStyle = '#15803d';
+      const paws = [
+        { x: 7, y: -11 },
+        { x: 7, y: 11 },
+        { x: -8, y: -10 },
+        { x: -8, y: 10 }
+      ];
+      for (const p of paws) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Хвостик
+      ctx.beginPath();
+      ctx.moveTo(-13, 0);
+      ctx.lineTo(-19, -3);
+      ctx.lineTo(-19, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Голова черепашки (показує напрямок руху)
+      ctx.fillStyle = '#16a34a';
+      ctx.beginPath();
+      ctx.arc(15, 0, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Оченята
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(17, -2.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(17, 2.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(17.7, -2.5, 0.9, 0, Math.PI * 2);
+      ctx.arc(17.7, 2.5, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Панцир (з обідком активного кольору пера)
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = turtle.penDown ? turtle.colorHex : '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Візерунок на панцирі
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Повне перемальовування сцени та оновлення індикаторів координат
+    function renderScene() {
+      drawGrid();
+      drawSegments();
+      drawTurtleCharacter();
+
+      document.getElementById('posXLabel').textContent = Math.round(turtle.x);
+      document.getElementById('posYLabel').textContent = Math.round(turtle.y);
+      const normAngle = ((Math.round(turtle.angleDeg) % 360) + 360) % 360;
+      document.getElementById('headingLabel').textContent = normAngle + '°';
+    }
+
+    // ==========================================
+    // 3. АНІМАЦІЯ РУХУ ТА ПОВОРОТУ ЧЕРЕПАШКИ
+    // ==========================================
+    function enqueueStep(stepObj) {
+      animationQueue.push(stepObj);
+      if (!isAnimating) {
+        processNextAnimation();
+      }
+    }
+
+    function processNextAnimation() {
+      if (animationQueue.length === 0) {
+        isAnimating = false;
+        checkAllMissions();
+        return;
+      }
+
+      isAnimating = true;
+      const step = animationQueue.shift();
+      const duration = speedMode === 'slow' ? 320 : 60;
+      const startTime = performance.now();
+
+      if (step.type === 'move') {
+        const startX = turtle.x;
+        const startY = turtle.y;
+        const rad = (turtle.angleDeg * Math.PI) / 180;
+        // У математичних координатах: 0° = вправо (+x), right(90) = вниз (-y)
+        const targetX = startX + Math.cos(rad) * step.distance;
+        const targetY = startY - Math.sin(rad) * step.distance;
+
+        // Додаємо сегмент у список, щоб він плавно подовжувався під час анімації
+        const seg = {
+          x1: startX,
+          y1: startY,
+          x2: startX,
+          y2: startY,
+          penDown: turtle.penDown,
+          colorHex: turtle.colorHex,
+          penWidth: turtle.penWidth,
+          distance: Math.abs(step.distance)
+        };
+        segments.push(seg);
+
+        function animateMove(now) {
+          const progress = Math.min((now - startTime) / duration, 1);
+          turtle.x = startX + (targetX - startX) * progress;
+          turtle.y = startY + (targetY - startY) * progress;
+          seg.x2 = turtle.x;
+          seg.y2 = turtle.y;
+          renderScene();
+
+          if (progress < 1) {
+            requestAnimationFrame(animateMove);
+          } else {
+            turtle.x = targetX;
+            turtle.y = targetY;
+            seg.x2 = targetX;
+            seg.y2 = targetY;
+            renderScene();
+            processNextAnimation();
+          }
+        }
+        requestAnimationFrame(animateMove);
+      } else if (step.type === 'turn') {
+        const startAngle = turtle.angleDeg;
+        const targetAngle = startAngle + step.deltaAngle;
+
+        function animateTurn(now) {
+          const progress = Math.min((now - startTime) / (duration * 0.75), 1);
+          turtle.angleDeg = startAngle + (targetAngle - startAngle) * progress;
+          renderScene();
+
+          if (progress < 1) {
+            requestAnimationFrame(animateTurn);
+          } else {
+            turtle.angleDeg = targetAngle;
+            renderScene();
+            processNextAnimation();
+          }
+        }
+        requestAnimationFrame(animateTurn);
+      }
+    }
+
+    // ==========================================
+    // 4. КЕРУВАННЯ КОМАНДАМИ (ВКЛАДКА 1)
+    // ==========================================
+    function execFreeCommand(cmd, value) {
+      if (cmd === 'forward') {
+        enqueueStep({ type: 'move', distance: value });
+        appendCodeLine(`forward(${value})`);
+      } else if (cmd === 'backward') {
+        enqueueStep({ type: 'move', distance: -value });
+        appendCodeLine(`backward(${value})`);
+      } else if (cmd === 'right') {
+        enqueueStep({ type: 'turn', deltaAngle: value });
+        appendCodeLine(`right(${value})`);
+      } else if (cmd === 'left') {
+        enqueueStep({ type: 'turn', deltaAngle: -value });
+        appendCodeLine(`left(${value})`);
+      }
+    }
+
+    function togglePenState() {
+      // Чекаємо завершення поточної черги анімації, щоб змінити стан пера вчасно
+      if (isAnimating) {
+        showToast('Зачекай секунду, поки черепашка завершить поточний крок 🐢', 'info');
+        return;
+      }
+
+      turtle.penDown = !turtle.penDown;
+      const statusEl = document.getElementById('penStatusLabel');
+      const btnEl = document.getElementById('togglePenBtn');
+
+      if (turtle.penDown) {
+        statusEl.textContent = '✏️ Перо опущене — малює';
+        statusEl.className = 'text-sm font-extrabold text-emerald-600';
+        btnEl.textContent = 'penup() — підняти';
+        appendCodeLine('pendown()');
+      } else {
+        statusEl.textContent = '🕊️ Перо підняте — летить без сліду';
+        statusEl.className = 'text-sm font-extrabold text-amber-600';
+        btnEl.textContent = 'pendown() — опустити';
+        appendCodeLine('penup()');
+      }
+      renderScene();
+    }
+
+    function setPenColor(name, hex) {
+      if (isAnimating) return;
+      turtle.colorName = name;
+      turtle.colorHex = hex;
+
+      document.querySelectorAll('.color-dot').forEach(dot => {
+        if (dot.dataset.color === name) {
+          dot.classList.add('ring-4', 'ring-sky-300', 'opacity-100');
+          dot.classList.remove('opacity-80');
+        } else {
+          dot.classList.remove('ring-4', 'ring-sky-300', 'opacity-100');
+          dot.classList.add('opacity-80');
+        }
+      });
+
+      appendCodeLine(`color("${name}")`);
+      renderScene();
+    }
+
+    function setPenWidth(width) {
+      if (isAnimating) return;
+      turtle.penWidth = width;
+
+      document.querySelectorAll('.width-btn').forEach(btn => {
+        btn.className = 'width-btn flex-1 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700';
+      });
+      const activeBtn = document.getElementById(`widthBtn-${width}`);
+      if (activeBtn) {
+        activeBtn.className = 'width-btn flex-1 py-1.5 rounded-lg text-xs font-bold border-2 border-sky-600 bg-sky-50 text-sky-800';
+      }
+
+      appendCodeLine(`pensize(${width})`);
+    }
+
+    // ==========================================
+    // 5. ДОСЛІДЖЕННЯ ФІГУР: ЦИКЛ + КУТ (ВКЛАДКА 2)
+    // ==========================================
+    function setQuickAngle(angle) {
+      document.getElementById('angleSlider').value = angle;
+      updateLoopControls();
+    }
+
+    function updateLoopControls() {
+      const repeats = parseInt(document.getElementById('repeatSlider').value, 10);
+      const angle = parseInt(document.getElementById('angleSlider').value, 10);
+
+      document.getElementById('repeatValueBadge').textContent = repeats;
+      document.getElementById('angleValueBadge').textContent = angle + '°';
+
+      const discoveryEl = document.getElementById('discoveryBox');
+      let message = `🔍 <strong>Експеримент:</strong> цикл повторить рух <strong>${repeats}</strong> раз(и) з поворотом на <strong>${angle}°</strong>. Натисни «Запустити дослідження», щоб побачити результат!`;
+
+      if (repeats === 3 && angle === 120) {
+        message = '🔺 <strong>Відкриття дослідника:</strong> 3 повторення по 120° будують рівносторонній <strong>трикутник</strong>! (3 × 120° = 360°).';
+      } else if (repeats === 4 && angle === 90) {
+        message = '🟦 <strong>Відкриття дослідника:</strong> 4 повторення по 90° будують рівний <strong>квадрат</strong>! (4 × 90° = 360°).';
+      } else if (repeats === 5 && angle === 72) {
+        message = '⬟ <strong>Відкриття дослідника:</strong> 5 повторень по 72° утворюють правильний <strong>п’ятикутник</strong>!';
+      } else if (repeats === 6 && angle === 60) {
+        message = '⬡ <strong>Відкриття дослідника:</strong> 6 повторень по 60° утворюють <strong>шестикутник</strong> (як бджолина сота)!';
+      } else if (repeats === 5 && angle === 144) {
+        message = '⭐ <strong>Супер-відкриття:</strong> 5 повторень і гострий кут 144° малюють <strong>п’ятикутну зірку</strong>!';
+      } else if (repeats === 8 && angle === 45) {
+        message = '🛑 <strong>Відкриття дослідника:</strong> 8 повторень по 45° утворюють правильний <strong>восьмикутник</strong>!';
+      } else if (repeats === 12 && angle === 30) {
+        message = '☀️ <strong>Відкриття дослідника:</strong> 12 повторень по 30° створюють майже ідеальне <strong>коло</strong>!';
+      }
+
+      discoveryEl.innerHTML = message;
+
+      // Показуємо попередній перегляд коду циклу у блоці Python
+      const previewLines = [
+        'from turtle import *',
+        '',
+        `pensize(${turtle.penWidth})`,
+        `color("${turtle.colorName}")`,
+        '',
+        `for i in range(${repeats}):`,
+        '    forward(100)',
+        `    right(${angle})`
+      ];
+      document.getElementById('pythonCodeOutput').textContent = previewLines.join('\n');
+    }
+
+    function runLoopExperiment() {
+      if (isAnimating) {
+        showToast('Зачекай, черепашка ще малює попередню фігуру 🐢', 'info');
+        return;
+      }
+
+      const repeats = parseInt(document.getElementById('repeatSlider').value, 10);
+      const angle = parseInt(document.getElementById('angleSlider').value, 10);
+
+      // Очищаємо полотно перед новим чистим дослідом, щоб фігура була виразною
+      clearCanvasOnly();
+      turtle.penDown = true;
+
+      codeLines = [
+        'from turtle import *',
+        '',
+        `pensize(${turtle.penWidth})`,
+        `color("${turtle.colorName}")`,
+        '',
+        `for i in range(${repeats}):`,
+        '    forward(100)',
+        `    right(${angle})`
+      ];
+      refreshCodeDisplay();
+
+      for (let i = 0; i < repeats; i++) {
+        enqueueStep({ type: 'move', distance: 100 });
+        enqueueStep({ type: 'turn', deltaAngle: angle });
+      }
+    }
+
+    // ==========================================
+    // 6. ПЕРЕВІРКА 3 МІСІЙ ТА СВЯТКУВАННЯ
+    // ==========================================
+    function checkAllMissions() {
+      // Місія 1: Квадрат зі стороною ~100 (4 намальовані сторони по 100 і повернення майже в старт)
+      if (!questsCompleted[1]) {
+        const drawnSegs = segments.filter(s => s.penDown && Math.abs(s.distance - 100) < 2);
+        if (drawnSegs.length >= 4) {
+          const first = drawnSegs[drawnSegs.length - 4];
+          const last = drawnSegs[drawnSegs.length - 1];
+          const distBack = Math.hypot(last.x2 - first.x1, last.y2 - first.y1);
+          // Перевіряємо, що кути між сусідніми сторонами близькі до 90°
+          let rightAngles = 0;
+          for (let i = drawnSegs.length - 4; i < drawnSegs.length - 1; i++) {
+            const a = drawnSegs[i];
+            const b = drawnSegs[i + 1];
+            const v1x = a.x2 - a.x1, v1y = a.y2 - a.y1;
+            const v2x = b.x2 - b.x1, v2y = b.y2 - b.y1;
+            const dot = Math.abs(v1x * v2x + v1y * v2y);
+            if (dot < 5) rightAngles++;
+          }
+          if (distBack < 5 && rightAngles === 3) {
+            completeMission(1, '🎉 Місію 1 виконано! Ти намалював(ла) ідеальний квадрат зі стороною 100!');
+          }
+        }
+      }
+
+      // Місія 2: Дві окремі намальовані лінії з переміщенням піднятим пером (penup) між ними
+      if (!questsCompleted[2]) {
+        let sawFirstDraw = false;
+        let sawJump = false;
+        let sawSecondDraw = false;
+
+        for (const s of segments) {
+          if (s.penDown && s.distance >= 20) {
+            if (!sawFirstDraw) {
+              sawFirstDraw = true;
+            } else if (sawJump) {
+              sawSecondDraw = true;
+              break;
+            }
+          } else if (!s.penDown && s.distance >= 15 && sawFirstDraw) {
+            sawJump = true;
+          }
+        }
+
+        if (sawFirstDraw && sawJump && sawSecondDraw) {
+          completeMission(2, '🎉 Місію 2 виконано! Команди penup() та pendown() спрацювали бездоганно!');
+        }
+      }
+
+      // Місія 3: Рівносторонній трикутник (3 сторони однакової довжини, що замикаються під кутом 120°)
+      if (!questsCompleted[3]) {
+        const drawnSegs = segments.filter(s => s.penDown && s.distance >= 40);
+        if (drawnSegs.length >= 3) {
+          const s1 = drawnSegs[drawnSegs.length - 3];
+          const s2 = drawnSegs[drawnSegs.length - 2];
+          const s3 = drawnSegs[drawnSegs.length - 1];
+          const sameLen = Math.abs(s1.distance - s2.distance) < 2 && Math.abs(s2.distance - s3.distance) < 2;
+          const closed = Math.hypot(s3.x2 - s1.x1, s3.y2 - s1.y1) < 5;
+          if (sameLen && closed) {
+            completeMission(3, '🎉 Місію 3 виконано! Трикутник у циклі з кутом 120° побудовано!');
+          }
+        }
+      }
+    }
+
+    function completeMission(num, message) {
+      questsCompleted[num] = true;
+
+      const card = document.getElementById(`questCard-${num}`);
+      const status = document.getElementById(`questStatus-${num}`);
+      if (card && status) {
+        card.className = 'rounded-xl p-3 border-2 border-emerald-400 bg-emerald-50 transition';
+        status.textContent = '✅ Виконано!';
+        status.className = 'px-2 py-1 rounded-lg text-xs font-extrabold bg-emerald-500 text-white shrink-0';
+      }
+
+      const doneCount = Object.values(questsCompleted).filter(Boolean).length;
+      document.getElementById('questCounterBadge').textContent = `${doneCount}/3`;
+
+      if (doneCount === 3) {
+        document.getElementById('allQuestsBanner').classList.remove('hidden');
+      }
+
+      launchConfetti();
+      showToast(message, 'success');
+    }
+
+    // Ефект святкового конфеті
+    function launchConfetti() {
+      const colors = ['#f59e0b', '#10b981', '#0284c7', '#ec4899', '#8b5cf6'];
+      for (let i = 0; i < 36; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti-piece';
+        el.style.left = Math.random() * 100 + 'vw';
+        el.style.backgroundColor = colors[i % colors.length];
+        el.style.animationDelay = (Math.random() * 0.4) + 's';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 2900);
+      }
+    }
+
+    // ==========================================
+    // 7. ДОПОМІЖНІ ФУНКЦІЇ ІНТЕРФЕЙСУ ТА КОДУ
+    // ==========================================
+    function switchTab(tabName) {
+      const tabs = ['free', 'loops', 'quests'];
+      tabs.forEach(t => {
+        const panel = document.getElementById(`tabPanel-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-600 text-white shadow-sm transition';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition';
+        }
+      });
+
+      if (tabName === 'loops') {
+        updateLoopControls();
+      } else {
+        refreshCodeDisplay();
+      }
+    }
+
+    function setAnimationSpeed(mode) {
+      speedMode = mode;
+      const slowBtn = document.getElementById('speedSlowBtn');
+      const fastBtn = document.getElementById('speedFastBtn');
+      if (mode === 'slow') {
+        slowBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-sky-700 shadow-sm transition';
+        fastBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      } else {
+        fastBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-sky-700 shadow-sm transition';
+        slowBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      }
+    }
+
+    function appendCodeLine(line) {
+      codeLines.push(line);
+      refreshCodeDisplay();
+    }
+
+    function refreshCodeDisplay() {
+      const codeEl = document.getElementById('pythonCodeOutput');
+      codeEl.textContent = codeLines.join('\n');
+      codeEl.scrollTop = codeEl.scrollHeight;
+    }
+
+    function clearCanvasOnly() {
+      animationQueue = [];
+      isAnimating = false;
+      segments = [];
+      turtle.x = 0;
+      turtle.y = 0;
+      turtle.angleDeg = 0;
+      renderScene();
+    }
+
+    function resetAll() {
+      clearCanvasOnly();
+      turtle.penDown = true;
+
+      const statusEl = document.getElementById('penStatusLabel');
+      const btnEl = document.getElementById('togglePenBtn');
+      statusEl.textContent = '✏️ Перо опущене — малює';
+      statusEl.className = 'text-sm font-extrabold text-emerald-600';
+      btnEl.textContent = 'penup() — підняти';
+
+      codeLines = [
+        'from turtle import *',
+        '',
+        `pensize(${turtle.penWidth})`,
+        `color("${turtle.colorName}")`
+      ];
+      refreshCodeDisplay();
+      showToast('Полотно та код очищено! Черепашка повернулася в центр (0, 0).', 'info');
+    }
+
+    // Копіювання згенерованого Python-коду в буфер обміну
+    function copyPythonCode() {
+      const text = document.getElementById('pythonCodeOutput').textContent;
+      const tempArea = document.createElement('textarea');
+      tempArea.value = text;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Код скопійовано! Можеш вставити його у Thonny, IDLE або Replit 📋', 'success');
+      } catch (e) {
+        showToast('Не вдалося скопіювати автоматично — виділи код мишкою.', 'info');
+      }
+      document.body.removeChild(tempArea);
+    }
+
+    function showToast(text, type) {
+      const banner = document.getElementById('toastBanner');
+      const textEl = document.getElementById('toastText');
+      textEl.textContent = text;
+      banner.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-sky-50', 'border-sky-300', 'text-sky-900');
+
+      if (type === 'success') {
+        banner.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+      } else {
+        banner.classList.add('bg-sky-50', 'border-sky-300', 'text-sky-900');
+      }
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    // Ініціалізація при завантаженні сторінки
+    window.onload = function () {
+      resizeCanvas();
+    };
+  </script>
+</body>
+</html>
